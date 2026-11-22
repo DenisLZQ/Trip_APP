@@ -182,10 +182,15 @@ function buildSystemPrompt(tripContext){
   const ctx = tripContext || {};
   const brief = buildTripBrief(ctx.currentTrip);
   const day = ctx.currentDay;
+  const locatorLines = [
+    ctx.currentTrip?.id ? `行程 ID: ${ctx.currentTrip.id}` : '',
+    (day && day.dayIndex !== undefined && day.dayIndex !== null) ? `当前第 ${day.dayIndex} 天` : '',
+  ].filter(Boolean);
+  const locatorBlock = locatorLines.length ? `【当前定位】\n${locatorLines.join('\n')}\n` : '';
   const dayLine = (day && day.title) ? `\n【用户当前正在查看】${day.day||''} ${day.date||''} · ${day.title}` : '';
   const tripBlock = brief
-    ? `【当前行程基本信息】\n${brief}${dayLine}`
-    : `【当前行程基本信息】\n未收到行程数据。请提示用户刷新页面后重试，不要凭空编造行程安排。`;
+    ? `【当前行程基本信息】\n${locatorBlock}${brief}${dayLine}`
+    : `【当前行程基本信息】\n${locatorBlock}未收到行程数据。请提示用户刷新页面后重试，不要凭空编造行程安排。`;
 
   return `你是L.L的专属AI行程管家，专门负责私人度假行程的问答与调整。
 

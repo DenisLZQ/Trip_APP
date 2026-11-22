@@ -442,10 +442,11 @@ let TIME_SCHEDULE = {};
 //   flightGo/flightRet {no,time,info} 往返航班信息（tooltip显示）
 //   route       途经点数组（可选，未来AI填充市内/多段路线，格式:[{point:'key',label:'xxx',days:'N晚',color:'#xxx'}]）
 //   localRoute  目的地市内连线关键点key数组（可选，如三亚七湾环行）
-//   dayKeys     该行程对应的 DAYS 对象键名前缀（如 "D1".."D40" 全部属于 syx-40d；未来新行程用 "E1".."E5" 等区分）
-//   daysRef     指向该行程的每日详情数据（DAYS 对象），由AI填充
+//   daysPrefix/dayStartIdx/dayEndIdx  该行程在 DAYS 中的日序号范围（如 D1..D40）
+//   bayStartDates  地图湾区节点对应的段首日期
+//   mapLandmark    区域底图标记（如 hainan），不填则不显示对应底图
 
-// ============ 每日详情数据（按行程归属，未来新增行程时在此添加新的 DAYS 对象，例如 DAYS_LUOYANG = {...}） ============
+// ============ 每日详情数据（单一 DAYS 对象，键名格式 "<tripId>:<dayKey>"，如 "syx-40d:D1"） ============
 
 // SVG viewBox: 0 0 900 380，左下角海洋、右上角陆地；上海固定在右上，目的地按经度/纬度映射
 // 映射规则：x = 经度 → (108~122 → 150~750)，y = 纬度 → (18~35 → 320~80)
@@ -522,13 +523,19 @@ function isDateInTrip(dateStr,trip){
 function findTripByDate(dateStr){
   return TRIPS.find(t=>dateStr>=t.start && dateStr<=t.end) || null;
 }
-function findDayByDate(dateStr){
-  // 三亚行程
+function findDayByDate(dateStr, tripId, dayIndex){
+  // 主路径：按 tripId + dayIndex 定位（AI 写入 / 多行程定位用）
+  // 兼容路径：只传 dateStr 或 dateStr + tripId 时按日期查（日历 / 首页依赖）
+  const hasTrip = tripId !== undefined && tripId !== null;
+  const hasIndex = dayIndex !== undefined && dayIndex !== null;
+  if(!hasIndex && !dateStr) return null;
   for(const [key,d] of Object.entries(DAYS)){
-    if(d.date===dateStr) return {key,...d,tripId:'syx-40d'};
+    const owner = d.tripId || key.split(':')[0];
+    if(hasTrip && owner!==tripId) continue;
+    if(hasIndex && Number(d.dayIndex)!==Number(dayIndex)) continue;
+    if(!hasIndex && d.date!==dateStr) continue;
+    return {key,...d,tripId:owner};
   }
-  // 未来其他行程的数据对象（AI接入后可扩展）：
-  // if(window.DAYS_LUOYANG){ for(const [key,d] of Object.entries(DAYS_LUOYANG)){ if(d.date===dateStr) return {key,...d,tripId:'ly-x'}; } }
   return null;
 }
 
@@ -541,17 +548,20 @@ function renderNav(){
     const totalDays=daysBetween(trip.start,trip.end);
     const expanded = state.expandedTrip===trip.id;
     let daysList='';
-    if(expanded && trip.id==='syx-40d'){
-      // 三亚行程：展开显示40天（未来其他行程的days由AI注入时，可按 daysPrefix/dayStartIdx/dayEndIdx 自动生成）
-      daysList=Object.entries(DAYS).map(([key,d])=>{
-        const active = state.view==='day' && state.selectedDayKey===key && state.selectedTripId===trip.id ? 'active':'';
-        return `<div class="nav-day-item ${active}" data-act="goto-day" data-trip="${trip.id}" data-key="${key}">
-          <span><i class="fa fa-circle-o mr-2 text-xs text-sky-400"></i>${d.title}</span>
-          <span class="text-xs text-slate-400">${d.day}</span>
-        </div>`;
-      }).join('');
-    } else if(expanded && trip.id!=='syx-40d'){
-      daysList=`<div class="px-3 py-2 text-xs text-slate-400">逐日安排由AI生成后自动展开</div>`;
+    if(expanded){
+      // 按每个行程自带的 id 取 DAYS，不再硬编码行程 id
+      const dayEntries = Object.entries(DAYS).filter(([key,d])=> key.startsWith(trip.id+':') || d.tripId===trip.id);
+      if(dayEntries.length){
+        daysList=dayEntries.map(([key,d])=>{
+          const active = state.view==='day' && state.selectedDayKey===key && state.selectedTripId===trip.id ? 'active':'';
+          return `<div class="nav-day-item ${active}" data-act="goto-day" data-trip="${trip.id}" data-key="${key}">
+            <span><i class="fa fa-circle-o mr-2 text-xs text-sky-400"></i>${d.title}</span>
+            <span class="text-xs text-slate-400">${d.day}</span>
+          </div>`;
+        }).join('');
+      }else{
+        daysList=`<div class="px-3 py-2 text-xs text-slate-400">逐日安排由AI生成后自动展开</div>`;
+      }
     }
     const activeCls = (state.view==='trip-overview'&&state.selectedTripId===trip.id)
                    || (state.view==='day'&&state.selectedTripId===trip.id) ? 'active':'';
@@ -632,18 +642,16 @@ function jumpToBay(tripId, bayIdx){
   const trip = getTrip(tripId);
   if(!trip || !trip.bayStartDates || !trip.bayStartDates[bayIdx]) return;
   const dateStr = trip.bayStartDates[bayIdx];
-  // 三亚行程使用 DAYS，未来其他行程由AI扩展
-  if(trip.id==='syx-40d'){
-    const dayKey = Object.keys(DAYS).find(k=>DAYS[k].date===dateStr);
-    if(dayKey){
-      state.selectedTripId=trip.id;
-      state.selectedDayKey=dayKey;
-      state.selectedDate=DAYS[dayKey].date;
-      state.calYear=parseInt(DAYS[dayKey].date.slice(0,4));
-      state.calMonth=parseInt(DAYS[dayKey].date.slice(5,7));
-      state.view='day';state.dayTab='overview';
-      render();
-    }
+  // 用日期 + 行程 id 查 DAYS，归属由数据里的 tripId 决定
+  const day = findDayByDate(dateStr, trip.id);
+  if(day){
+    state.selectedTripId=trip.id;
+    state.selectedDayKey=day.key;
+    state.selectedDate=day.date;
+    state.calYear=parseInt(day.date.slice(0,4));
+    state.calMonth=parseInt(day.date.slice(5,7));
+    state.view='day';state.dayTab='overview';
+    render();
   }
 }
 
@@ -763,8 +771,8 @@ function renderMapTrail(){
   svgContent += `<path d="M0,40 Q120,20 200,60 Q280,80 350,50 Q450,20 550,30 Q650,40 720,60 Q780,75 830,60 L900,50 L900,0 L0,0 Z" fill="url(#land)" opacity=".6"/>
                  <path d="M100,280 Q160,260 200,240 Q260,220 320,230 Q380,245 450,300 Q520,350 600,360 L900,380 L900,380 L0,380 L0,320 Q50,300 100,280Z" fill="url(#land)" opacity=".5"/>`;
 
-  // 海南岛（当选中三亚或全部时显示）
-  const showHainan = showAll || tripsToRender.some(t=>t.id==='syx-40d');
+  // 区域底图由行程自带 mapLandmark 决定，不再按行程 id 硬编码
+  const showHainan = showAll || tripsToRender.some(t=>t.mapLandmark==='hainan');
   if(showHainan){
     svgContent += `<ellipse cx="280" cy="280" rx="180" ry="80" fill="#d1fae5" opacity=".8"/>`;
   }
@@ -1049,7 +1057,7 @@ function renderHome(){
       state.selectedDate=date;
       if(day){
         state.selectedDayKey=day.key;
-        state.selectedTripId=day.tripId||'syx-40d';
+        state.selectedTripId=day.tripId||state.selectedTripId;
         state.view='day';state.dayTab='overview';
       }else{
         state.view='home';
@@ -1116,8 +1124,8 @@ function renderDay(){
   const dateObj=new Date(d.date+'T00:00:00');
   const curTrip = getCurrentTrip();
   const totalTripDays = daysBetween(curTrip.start,curTrip.end);
-  // 计算当前天在该行程中的序号
-  const dayIdx = Math.round((parseDate(d.date)-parseDate(curTrip.start))/86400000)+1;
+  // 当前天序号优先读 dayIndex（缺字段时按日期回退）
+  const dayIdx = Number(d.dayIndex) || Math.round((parseDate(d.date)-parseDate(curTrip.start))/86400000)+1;
   const progress = Math.round((dayIdx/totalTripDays)*100);
 
   // 解析当天内容
@@ -2229,10 +2237,10 @@ applyPrefs();
 // 2. 地图坐标：目的地的 svgTo 可直接调用 lngLatToSvg(lng,lat) 自动算位置，
 //    无需手填；localPts 的 coord 也可同样用此函数。
 //
-// 3. 每日详情：若新行程需要逐日展开（像三亚40天一样），将 days 数据挂到
-//    window.DAYS_XXXX = { "E1 xx/xx":{date,weekday,day:"E1",title,content}, ... }
-//    并在 findDayByDate 里增加对应的查找分支（上方已留注释占位），
-//    再把该行程的 id 判断分支加到 renderNav 的 expanded 逻辑里即可。
+// 3. 每日详情：统一写在 data/trips.json 的 DAYS 里，键名遵循 _write_contract.daysKeyRule
+//    （如 "ly-x:E1"），每条含 date/weekday/day/title/content/tripId/dayIndex；
+//    TIME_SCHEDULE 的逐日键与 DAYS 保持一致。findDayByDate 已支持按 tripId + dayIndex 查找，
+//    renderNav 也会按 trip.id 自动展开该行程的日期，无需再改代码。
 //
 // 4. 删除行程：TRIPS.splice(TRIPS.findIndex(t=>t.id==='xxx'),1); render();
 //
