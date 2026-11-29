@@ -1069,7 +1069,44 @@
                     0
                 ]
             }
-        }
+        },
+        "categorySummary": [
+            {
+                "name": "住宿",
+                "amount": 367000,
+                "percent": 55,
+                "color": "#0ea5e9",
+                "desc": "三亚七段换湾 + 洛阳老城2晚"
+            },
+            {
+                "name": "交通",
+                "amount": 164700,
+                "percent": 25,
+                "color": "#06b6d4",
+                "desc": "机票/包车/自驾/游艇/市内交通"
+            },
+            {
+                "name": "餐饮",
+                "amount": 64300,
+                "percent": 10,
+                "color": "#14b8a6",
+                "desc": "三亚黑珍珠与酒店餐 + 洛阳水席/牛肉汤"
+            },
+            {
+                "name": "体验活动",
+                "amount": 45000,
+                "percent": 7,
+                "color": "#f59e0b",
+                "desc": "SPA/私厨/演出/出海体验"
+            },
+            {
+                "name": "门票杂项",
+                "amount": 19000,
+                "percent": 3,
+                "color": "#10b981",
+                "desc": "景区门票/索道/购物/零碎开销"
+            }
+        ]
     },
     "MAP_POINTS": {
         "shanghai": [
