@@ -1408,7 +1408,11 @@ function renderBudget(){
   const plannedAmount = BUDGET_DATA.total - reserveAmount;
   const fmtYuan = n => '¥'+Number(n).toLocaleString();
   const fmtWan = n => (Number(n)/10000).toFixed(0);
+  const underlayHTML = main.innerHTML; // 进预算页前缓存真实主页日历（仅展示，不执行脚本）
   main.innerHTML=`
+  <div id="budgetroot-swipe-root" style="position:relative;overflow:hidden;">
+  <div id="budgetroot-underlay" style="pointer-events:none;position:absolute;inset:0;overflow:hidden;opacity:.85;">${underlayHTML}</div>
+  <div id="budgetroot-fore" style="position:relative;background:#f8fafc;min-height:100vh;will-change:transform;">
   <div class="fade-in">
     <div class="bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white px-10 pt-8 pb-6">
       <div class="max-w-5xl mx-auto">
@@ -1524,6 +1528,8 @@ function renderBudget(){
         </div>
       </div>
     </div>
+  </div>
+  </div>
   </div>`;
 
   // 渲染图表
@@ -2195,7 +2201,7 @@ applyPrefs();
   const EDGE = 45;          // 触发区域：屏幕左边缘 45px 内
   const TRIGGER_RATIO = 0.3; // 滑过面板 30% 宽度 → 切换开关
   let sx=0, sy=0, tracking=false, trackingDirection=null; // 'open'/'close'/null
-  let btStartX=0, btStartY=0, btArmed=false, btFore=null; // 预算二级页跟手抽屉返回手势
+  let btStartX=0, btStartY=0, btArmed=false, btFore=null, btFromView=null; // 预算页（总览/二级）跟手返回手势
 
   function openDrawer(){
     sidebar.classList.add('drawer-open');
@@ -2252,11 +2258,12 @@ applyPrefs();
     const t = e.touches[0];
     sx = t.clientX; sy = t.clientY;
     tracking = false; trackingDirection = null;
-    // 预算二级页：中段（起点 x>60）右滑返回由此段处理；跳过抽屉 tracking，二者互斥
-    btArmed = (state.view==='budget-trip' && t.clientX > 60);
+    // 预算总览/二级明细：中段（起点 x>60）右滑返回由此段处理；跳过抽屉 tracking，二者互斥
+    btArmed = (state.view==='budget-trip' || state.view==='budget') && t.clientX > 60;
     if(btArmed){
+      btFromView = state.view;
       btStartX=t.clientX; btStartY=t.clientY;
-      btFore=document.getElementById('budget-fore');
+      btFore=document.getElementById(btFromView==='budget-trip' ? 'budget-fore' : 'budgetroot-fore');
       if(btFore) btFore.style.transition='none';
       return;
     }
@@ -2320,13 +2327,18 @@ applyPrefs();
     if(btArmed){
       const t=e.changedTouches[0];
       const dx=t.clientX-btStartX, dy=t.clientY-btStartY;
-      const completed = Math.abs(dx)>Math.abs(dy) && dx>100 && state.view==='budget-trip';
+      const fromView = btFromView;
+      const completed = Math.abs(dx)>Math.abs(dy) && dx>100 &&
+                        (fromView==='budget-trip' || fromView==='budget');
       if(btFore){
         btFore.style.transition='transform .22s';
         btFore.style.transform = completed ? 'translateX(100%)' : '';
       }
-      if(completed) setTimeout(()=>{ state.view='budget'; render(); },200);
-      btArmed=false; btFore=null;
+      if(completed) setTimeout(()=>{
+        state.view = (fromView==='budget-trip') ? 'budget' : 'home';
+        render();
+      },200);
+      btArmed=false; btFore=null; btFromView=null;
       return;
     }
     if(!tracking){ tracking=false; trackingDirection=null; return; }
@@ -2369,11 +2381,11 @@ applyPrefs();
     tracking=false; trackingDirection=null;
   },{passive:true});
 
-  // 手势中断：二级页弹回原位；抽屉弹回原状态
+  // 手势中断：预算页弹回原位；抽屉弹回原状态
   document.addEventListener('touchcancel',e=>{
     if(btArmed){
       if(btFore){ btFore.style.transition='transform .22s'; btFore.style.transform=''; }
-      btArmed=false; btFore=null;
+      btArmed=false; btFore=null; btFromView=null;
       return;
     }
     if(tracking){
