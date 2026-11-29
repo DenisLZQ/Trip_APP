@@ -471,10 +471,11 @@ Object.defineProperty(window,'TRIP',{get:()=>getCurrentTrip()});
 //   yearly —— 按年组织，每年含年度预算、12个月支出数组（索引0=1月，11=12月）
 //            月份金额为0表示该月暂无计划支出，图表中以灰色占位柱显示
 let BUDGET_DATA = {};
+let OVERVIEW = {};      // 按 tripId 索引的详情页 HTML 片段（来自 data/trips.json）
 
 // ============ 全局状态 ============
 let state = {
-  view:'home',          // home | trip-overview | day | budget
+  view:'home',          // home | trip-overview | day | budget | budget-trip
   dayTab:'overview',    // overview | schedule （单日页的tab）
   selectedTripId:'',
   selectedDate:'',
@@ -485,7 +486,8 @@ let state = {
   userPanelOpen:false,
   aiPanelOpen:false,
   mapTripId:'__all__',  // 地图选中：'__all__'=全部行程；其他=某行程id
-  budgetYear:2026       // 预算页当前选中的年度标签
+  budgetYear:2026,      // 预算页当前选中的年度标签
+  budgetTripId:''       // 预算二级页当前行程 id
 };
 
 // ============ 地图轨迹数据 ============
@@ -1294,180 +1296,112 @@ function renderTripOverview(){
     </div>
 
     <div class="max-w-5xl mx-auto p-8 space-y-8">
-      <!-- 往返交通 -->
-      <section class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-plane text-sky-500"></i>往返大交通·东航虹桥</h2>
-        <div class="overflow-x-auto">
-          <table>
-            <thead><tr><th>方向</th><th>航班</th><th>时刻</th><th>经济舱</th><th>公务舱</th></tr></thead>
-            <tbody>
-              <tr><td>去程 12/28</td><td>MU5375</td><td>虹桥T2 16:10 → 凤凰T1 19:30</td><td class="text-red-500">该班经济舱当期已售罄</td><td>约¥2,521</td></tr>
-              <tr><td>返程 2/5</td><td>MU5378</td><td>凤凰T1 17:50 → 虹桥T2 21:00</td><td class="text-red-500">该班经济舱当期已售罄</td><td>约¥1,735</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      ${OVERVIEW[TRIP.id]?.html || '<section class="bg-white rounded-2xl shadow-sm p-6"><div class="text-sm text-slate-400">该行程暂无此项安排</div></section>'}
 
-      <!-- 住宿分段 -->
-      <section class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-bed text-sky-500"></i>住宿分段·七段换湾</h2>
-        <div class="overflow-x-auto">
-          <table>
-            <thead><tr><th>段</th><th>日期</th><th>晚数</th><th>住在哪</th><th>配置</th></tr></thead>
-            <tbody>
-              <tr><td>第一段</td><td>12/28—1/4</td><td>8</td><td>天涯小镇（梧桐九里2晚+镇内顶档海景精选民宿）</td><td class="text-sky-600">270°观海</td></tr>
-              <tr><td>第二段</td><td>1/5—1/9</td><td>5</td><td>三亚湾中段·高楼层一线海景套房</td><td>日落就在楼下</td></tr>
-              <tr><td>第三段</td><td>1/10—1/14</td><td>5</td><td>珊瑚湾·文华东方</td><td>整片海湾独享</td></tr>
-              <tr><td>第四段</td><td>1/15—1/18</td><td>4</td><td>亚龙湾·瑞吉/丽思卡尔顿（含独栋别墅）</td><td>一线沙滩</td></tr>
-              <tr><td>第五段</td><td>1/19—1/22</td><td>4</td><td>太阳湾·柏悦（含独栋别墅）</td><td>全岛最安静</td></tr>
-              <tr><td>第六段</td><td>1/23—1/27</td><td>5</td><td>海棠湾·保利瑰丽/艾迪逊+嘉佩乐（土福湾）</td><td>阵容最密</td></tr>
-              <tr><td>第七段</td><td>1/28—2/5</td><td>8</td><td>清水湾莱佛士（5晚）+三亚湾收尾海景酒店（3晚）</td><td>收尾，离机场最近</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h4 class="text-base font-semibold text-slate-700 mt-6 mb-3">酒店备选（按安静程度排序）</h4>
-        <div class="overflow-x-auto">
-          <table>
-            <thead><tr><th>酒店</th><th>参考价/晚</th><th>住宿亮点</th></tr></thead>
-            <tbody>
-              <tr><td>三亚太阳湾柏悦酒店</td><td>约¥3,941（独栋别墅¥8,000—15,000）</td><td>三面环山一面临海，2公里私属白沙滩、130米超长泳池，全岛最安静</td></tr>
-              <tr><td>海南土福湾嘉佩乐度假酒店</td><td>约¥2,800（独栋别墅¥12,000起）</td><td>Capella顶级度假线，基础房88㎡起、1—4卧独栋别墅，避世安静</td></tr>
-              <tr><td>三亚珊瑚湾文华东方酒店</td><td>约¥2,667</td><td>独享珊瑚湾，离鹿回头、大东海都近，海角轩是全露天看海餐厅</td></tr>
-              <tr><td>三亚保利瑰丽酒店</td><td>约¥2,400（全景泳池套房¥6,000起）</td><td>海棠湾一线海景，天台无边泳池极出片，步行可到免税城</td></tr>
-              <tr><td>海南清水湾莱佛士酒店</td><td>约¥1,100—1,740</td><td>313间客房+32幢独栋别墅，基础房80㎡起，会唱歌的沙滩清水湾</td></tr>
-              <tr><td>三亚艾迪逊酒店</td><td>约¥3,040</td><td>2万平米人造内海，设计感强，安静且有度假仪式感</td></tr>
-              <tr><td>三亚亚龙湾瑞吉度假酒店</td><td>约¥2,659</td><td>庄园与航海美学，临海独栋别墅与SPA</td></tr>
-              <tr><td>金茂三亚亚龙湾丽思卡尔顿酒店</td><td>约¥2,428</td><td>一线海景、服务稳定，适合长住的日常感</td></tr>
-              <tr><td>三亚亚特兰蒂斯酒店</td><td>约¥3,088</td><td>住店含双园无限次入园，人多偏吵，只适合1—2晚刷水世界</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 交通 -->
-      <section class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-car text-sky-500"></i>轿车、超跑与游艇</h2>
-        <div class="grid md:grid-cols-3 gap-4">
-          <div class="bg-sky-50 rounded-xl p-4">
-            <div class="font-semibold text-sky-700 mb-2"><i class="fa fa-car mr-1"></i>轿车配专职司机（主力）</div>
-            <div class="text-sm text-slate-600">迈巴赫S级为主、劳斯莱斯2—3天，约25天包车</div>
-          </div>
-          <div class="bg-cyan-50 rounded-xl p-4">
-            <div class="font-semibold text-cyan-700 mb-2"><i class="fa fa-automobile mr-1"></i>自驾体验（过瘾）</div>
-            <div class="text-sm text-slate-600">911 GT3 RS一类，租3—5天</div>
-          </div>
-          <div class="bg-teal-50 rounded-xl p-4">
-            <div class="font-semibold text-teal-700 mb-2"><i class="fa fa-ship mr-1"></i>包游艇出海</div>
-            <div class="text-sm text-slate-600">半日包船2次+整日1次</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 餐饮 -->
-      <section class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-cutlery text-sky-500"></i>酒店餐桌与街头烟火</h2>
-        <div class="overflow-x-auto">
-          <table>
-            <thead><tr><th>餐厅</th><th>所在酒店</th><th>特色</th><th>人均</th></tr></thead>
-            <tbody>
-              <tr><td>茶苑中餐厅</td><td>太阳湾柏悦</td><td>粤菜与手工点心，徽派茶室；招牌青柠脆皮焗小牛肉入选2026黑珍珠</td><td>11:30—21:30</td></tr>
-              <tr><td>海角轩西餐厅</td><td>珊瑚湾文华东方</td><td>全露天户外，海南菜与海鲜，珊瑚湾最佳日落位</td><td>约¥750</td></tr>
-              <tr><td>奥西亚诺海底餐厅</td><td>亚特兰蒂斯</td><td>水族馆旁用餐，仪式感拉满</td><td>约¥1,500</td></tr>
-              <tr><td>松鹤楼中餐厅</td><td>亚特兰蒂斯</td><td>苏帮菜改良</td><td>约¥400</td></tr>
-              <tr><td>BARBACOA海滩烧烤</td><td>三亚艾迪逊</td><td>私人海滩与现场乐队</td><td>约¥600</td></tr>
-              <tr><td>天鹭/鲜海</td><td>三亚艾迪逊</td><td>牛排海鲜/粤菜厅，需坐小船前往</td><td>¥600—1,200</td></tr>
-              <tr><td>Bread Street Kitchen</td><td>亚特兰蒂斯</td><td>Gordon Ramsay西餐，正对海棠湾</td><td>¥700—1,200</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 费用 -->
-      <section class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-yen text-sky-500"></i>费用估算·全程开销</h2>
-        <div class="overflow-x-auto">
-          <table>
-            <thead><tr><th>项目</th><th>标准</th><th>估算（元）</th></tr></thead>
-            <tbody>
-              <tr><td>住宿</td><td>酒店约23晚+独栋别墅8晚+民宿8晚</td><td class="font-semibold text-sky-700">约280,000—450,000</td></tr>
-              <tr><td>往返公务舱</td><td>MU5375+MU5378公务舱</td><td>约4,300</td></tr>
-              <tr><td>轿车配专职司机</td><td>迈巴赫S级为主、劳斯莱斯2—3天，约25天包车</td><td>约60,000—95,000</td></tr>
-              <tr><td>自驾体验</td><td>911 GT3 RS一类，租3—5天</td><td>约18,000—45,000</td></tr>
-              <tr><td>包游艇出海</td><td>半日包船2次+整日1次</td><td>约27,000—50,000</td></tr>
-              <tr><td>直升机观光</td><td>2—3次短程航拍体验</td><td>约6,000—15,000</td></tr>
-              <tr><td>餐饮</td><td>黑珍珠与酒店餐厅约15次+日常本地餐</td><td>约45,000—80,000</td></tr>
-              <tr><td>SPA与体验</td><td>酒店SPA、私厨、演出等</td><td>约30,000—50,000</td></tr>
-              <tr><td>门票与杂项</td><td>27个打卡点门票、市内琐碎开销</td><td>约12,000—20,000</td></tr>
-              <tr class="bg-sky-50 font-bold"><td colspan="2">合计估算</td><td class="text-sky-700">约482,300—809,300</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 特色活动 -->
-      <section class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-calendar text-sky-500"></i>近期当地特色活动</h2>
-        <div class="space-y-3">
-          <div class="border border-slate-200 rounded-xl p-4 hover:border-sky-300 transition">
-            <div class="flex items-start justify-between">
-              <div class="font-semibold text-slate-800">第十四届王者荣耀全国大赛总决赛</div>
-              <span class="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">日期暂定</span>
-            </div>
-            <div class="text-sm text-slate-500 mt-1">2026年12月30日—2027年1月1日 · 三亚</div>
-            <div class="text-sm text-slate-600 mt-2">电竞赛事，一个人去看也不尴尬，正好落在行程前段</div>
-          </div>
-          <div class="border border-slate-200 rounded-xl p-4 hover:border-sky-300 transition">
-            <div class="flex items-start justify-between">
-              <div class="font-semibold text-slate-800">三亚跨年狂欢节</div>
-              <span class="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">已确认</span>
-            </div>
-            <div class="text-sm text-slate-500 mt-1">2026年12月31日—2027年1月1日 · 三亚</div>
-            <div class="text-sm text-slate-600 mt-2">全省跨年迎新21场重点活动之一</div>
-          </div>
-          <div class="border border-slate-200 rounded-xl p-4 hover:border-sky-300 transition">
-            <div class="flex items-start justify-between">
-              <div class="font-semibold text-slate-800">海南岛国际电影节展映</div>
-              <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">待核实排片</span>
-            </div>
-            <div class="text-sm text-slate-500 mt-1">展映延续至元旦前后 · 三亚、海口、陵水多影院</div>
-            <div class="text-sm text-slate-600 mt-2">集中放映中外优秀影片，室内观影适合白天避晒</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 逐日安排（40天tab） -->
+      <!-- 逐日安排（按当前行程过滤） -->
       <section id="days-section" class="bg-white rounded-2xl shadow-sm p-6">
-        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-list-ol text-sky-500"></i>四十天逐日安排</h2>
+        <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-list-ol text-sky-500"></i>${TRIP.dayEndIdx||Object.keys(DAYS).length}天逐日安排</h2>
         <div class="flex flex-wrap gap-2 mb-4" id="day-tabs"></div>
         <div id="day-panel" class="day-content bg-slate-50 rounded-xl p-6 text-slate-700 text-[15px]"></div>
       </section>
     </div>
   </div>`;
 
-  // 渲染40天tab - 修复按钮跳转到对应日期的bug
+  // 渲染当前行程的逐日tab - 修复按钮跳转到对应日期的bug
   const tabs=document.getElementById('day-tabs');
   const panel=document.getElementById('day-panel');
-  Object.entries(DAYS).forEach(([key,d],idx)=>{
+  Object.entries(DAYS).filter(([k,v])=>v.tripId===TRIP.id).forEach(([key,d],idx)=>{
     const btn=document.createElement('button');
     btn.className='px-3 py-1.5 rounded-lg text-sm border border-slate-200 hover:border-sky-400 hover:text-sky-600 transition';
     btn.textContent=d.day.replace('D','D')+' '+d.date.slice(5);
     btn.onclick=()=>{
       document.querySelectorAll('#day-tabs button').forEach(b=>b.classList.remove('bg-sky-500','text-white','border-sky-500'));
       btn.classList.add('bg-sky-500','text-white','border-sky-500');
-      panel.innerHTML=`<div class="font-bold text-lg text-slate-800 mb-1">${d.title}</div><div class="text-xs text-slate-400 mb-3">${d.date} · ${d.weekday} · ${d.day} / 40</div>${formatContent(d.content)}<div class="mt-4 pt-4 border-t border-slate-200 text-right"><button class="px-4 py-2 bg-sky-500 text-white rounded-lg text-sm hover:bg-sky-600" onclick="state.selectedDayKey='${key}';state.selectedDate='${d.date}';const dy=parseInt('${d.date.slice(0,4)}'),dm=parseInt('${d.date.slice(5,7)}');state.calYear=dy;state.calMonth=dm;state.view='day';state.dayTab='overview';render();"><i class="fa fa-external-link mr-1"></i>进入当日详情</button></div>`;
+      panel.innerHTML=`<div class="font-bold text-lg text-slate-800 mb-1">${d.title}</div><div class="text-xs text-slate-400 mb-3">${d.date} · ${d.weekday} · ${d.day} / ${TRIP.dayEndIdx||TRIP.days.length}</div>${formatContent(d.content)}<div class="mt-4 pt-4 border-t border-slate-200 text-right"><button class="px-4 py-2 bg-sky-500 text-white rounded-lg text-sm hover:bg-sky-600" onclick="state.selectedDayKey='${key}';state.selectedDate='${d.date}';const dy=parseInt('${d.date.slice(0,4)}'),dm=parseInt('${d.date.slice(5,7)}');state.calYear=dy;state.calMonth=dm;state.view='day';state.dayTab='overview';render();"><i class="fa fa-external-link mr-1"></i>进入当日详情</button></div>`;
     };
     if(idx===0){
       btn.classList.add('bg-sky-500','text-white','border-sky-500');
-      panel.innerHTML=`<div class="font-bold text-lg text-slate-800 mb-1">${d.title}</div><div class="text-xs text-slate-400 mb-3">${d.date} · ${d.weekday} · ${d.day} / 40</div>${formatContent(d.content)}<div class="mt-4 pt-4 border-t border-slate-200 text-right"><button class="px-4 py-2 bg-sky-500 text-white rounded-lg text-sm hover:bg-sky-600" onclick="state.selectedDayKey='${key}';state.selectedDate='${d.date}';const dy=parseInt('${d.date.slice(0,4)}'),dm=parseInt('${d.date.slice(5,7)}');state.calYear=dy;state.calMonth=dm;state.view='day';state.dayTab='overview';render();"><i class="fa fa-external-link mr-1"></i>进入当日详情</button></div>`;
+      panel.innerHTML=`<div class="font-bold text-lg text-slate-800 mb-1">${d.title}</div><div class="text-xs text-slate-400 mb-3">${d.date} · ${d.weekday} · ${d.day} / ${TRIP.dayEndIdx||TRIP.days.length}</div>${formatContent(d.content)}<div class="mt-4 pt-4 border-t border-slate-200 text-right"><button class="px-4 py-2 bg-sky-500 text-white rounded-lg text-sm hover:bg-sky-600" onclick="state.selectedDayKey='${key}';state.selectedDate='${d.date}';const dy=parseInt('${d.date.slice(0,4)}'),dm=parseInt('${d.date.slice(5,7)}');state.calYear=dy;state.calMonth=dm;state.view='day';state.dayTab='overview';render();"><i class="fa fa-external-link mr-1"></i>进入当日详情</button></div>`;
     }
     tabs.appendChild(btn);
   });
 }
 
+// ============ 预算·行程二级页面 ============
+function renderBudgetTrip(){
+  const t = BUDGET_DATA.trips.find(x=>x.id===state.budgetTripId);
+  if(!t){ state.view='budget'; renderBudget(); return; }
+  const items = t.breakdown || [];
+  const main=document.getElementById('main');
+  main.innerHTML=`
+  <div class="fade-in">
+    <div class="bg-gradient-to-br from-violet-500 via-purple-500 to-fuchsia-500 text-white px-10 pt-8 pb-6">
+      <div class="max-w-5xl mx-auto">
+        <button class="text-sm opacity-80 hover:opacity-100 mb-3" onclick="state.view='budget';render();"><i class="fa fa-angle-left mr-1"></i>返回预算总览</button>
+        <h1 class="text-3xl font-bold">${t.name}</h1>
+        <div class="text-sm opacity-90 mt-1">行程预算明细 · 返回总览可查看其他行程</div>
+      </div>
+    </div>
+    <div class="max-w-5xl mx-auto p-8 space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 shadow-sm">
+          <div class="text-xs text-slate-400 mb-1">该行程预算</div>
+          <div class="text-2xl font-bold text-slate-800">¥${t.amount.toLocaleString()}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 shadow-sm">
+          <div class="text-xs text-slate-400 mb-1">占总预算</div>
+          <div class="text-2xl font-bold text-purple-600">${t.percent}%</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 shadow-sm">
+          <div class="text-xs text-slate-400 mb-1">明细项数</div>
+          <div class="text-2xl font-bold text-slate-800">${items.length}</div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-6 shadow-sm">
+        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-list-alt text-purple-500"></i>预算明细</h3>
+        <div class="overflow-x-auto">
+          <table>
+            <thead><tr><th>项目</th><th>金额（元）</th><th>占比</th></tr></thead>
+            <tbody>
+              ${items.map(i=>`<tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full" style="background:${i.color}"></span>${i.name}</span></td><td class="font-semibold">¥${i.amount.toLocaleString()}</td><td>${i.percent}%</td></tr>`).join('')}
+              <tr class="bg-slate-50 font-bold"><td>合计</td><td colspan="2" class="text-purple-700">¥${items.reduce((s,i)=>s+i.amount,0).toLocaleString()}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-6 shadow-sm">
+        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-pie-chart text-purple-500"></i>明细构成</h3>
+        <div id="chart-budget-trip" style="height:320px"></div>
+      </div>
+    </div>
+  </div>`;
+  setTimeout(()=>{
+    const el = document.getElementById('chart-budget-trip');
+    if(!el || typeof echarts==='undefined') return;
+    const chart = echarts.init(el);
+    chart.setOption({
+      tooltip:{trigger:'item',formatter:'{b}: ¥{c} ({d}%)'},
+      legend:{bottom:0,left:'center',type:'scroll'},
+      series:[{
+        type:'pie',
+        radius:['40%','70%'],
+        avoidLabelOverlap:false,
+        itemStyle:{borderRadius:8,borderColor:'#fff',borderWidth:2},
+        label:{show:true,formatter:'{b}\n{d}%'},
+        data:items.map(i=>({name:i.name,value:i.amount,itemStyle:{color:i.color}}))
+      }]
+    });
+  },0);
+}
+
 // ============ 预算管理页面 ============
 function renderBudget(){
   const main=document.getElementById('main');
+  const reserveTrip = BUDGET_DATA.trips.find(t=>!t.id);
+  const reserveAmount = reserveTrip ? reserveTrip.amount : 0;
+  const plannedAmount = BUDGET_DATA.total - reserveAmount;
+  const fmtYuan = n => '¥'+Number(n).toLocaleString();
+  const fmtWan = n => (Number(n)/10000).toFixed(0);
   main.innerHTML=`
   <div class="fade-in">
     <div class="bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white px-10 pt-8 pb-6">
@@ -1477,13 +1411,13 @@ function renderBudget(){
         <div class="text-sm opacity-90 mt-1">2026-2027年度旅行预算汇总 · 支持按行程/分类/月份多维度统计</div>
         <div class="flex gap-3 mt-4 flex-wrap">
           <div class="bg-white/20 backdrop-blur rounded-xl px-4 py-2.5 text-sm">
-            <i class="fa fa-wallet mr-2"></i>年度总预算 <b>¥100万</b>
+            <i class="fa fa-wallet mr-2"></i>年度总预算 <b>¥${fmtWan(BUDGET_DATA.total)}万</b>
           </div>
           <div class="bg-white/20 backdrop-blur rounded-xl px-4 py-2.5 text-sm">
-            <i class="fa fa-calculator mr-2"></i>已规划 <b>¥65万</b>
+            <i class="fa fa-calculator mr-2"></i>已规划 <b>¥${fmtWan(plannedAmount)}万</b>
           </div>
           <div class="bg-white/20 backdrop-blur rounded-xl px-4 py-2.5 text-sm">
-            <i class="fa fa-piggy-bank mr-2"></i>剩余可用 <b>¥35万</b>
+            <i class="fa fa-piggy-bank mr-2"></i>剩余可用 <b>¥${fmtWan(reserveAmount)}万</b>
           </div>
         </div>
       </div>
@@ -1494,50 +1428,45 @@ function renderBudget(){
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div class="bg-white rounded-2xl p-5 shadow-sm">
           <div class="text-xs text-slate-400 mb-1">年度总预算</div>
-          <div class="text-2xl font-bold text-slate-800">¥1,000,000</div>
+          <div class="text-2xl font-bold text-slate-800">${fmtYuan(BUDGET_DATA.total)}</div>
           <div class="text-xs text-emerald-600 mt-2"><i class="fa fa-check-circle mr-1"></i>已设置</div>
         </div>
         <div class="bg-white rounded-2xl p-5 shadow-sm">
           <div class="text-xs text-slate-400 mb-1">已规划支出</div>
-          <div class="text-2xl font-bold text-sky-600">¥650,000</div>
-          <div class="text-xs text-slate-500 mt-2">占总预算 65%</div>
+          <div class="text-2xl font-bold text-sky-600">${fmtYuan(plannedAmount)}</div>
+          <div class="text-xs text-slate-500 mt-2">占总预算 ${Math.round(plannedAmount/BUDGET_DATA.total*100)}%</div>
         </div>
         <div class="bg-white rounded-2xl p-5 shadow-sm">
           <div class="text-xs text-slate-400 mb-1">剩余预算</div>
-          <div class="text-2xl font-bold text-emerald-600">¥350,000</div>
+          <div class="text-2xl font-bold text-emerald-600">${fmtYuan(reserveAmount)}</div>
           <div class="text-xs text-slate-500 mt-2">可安排其他行程</div>
         </div>
         <div class="bg-white rounded-2xl p-5 shadow-sm">
           <div class="text-xs text-slate-400 mb-1">行程数量</div>
-          <div class="text-2xl font-bold text-slate-800">1</div>
+          <div class="text-2xl font-bold text-slate-800">${TRIPS.length}</div>
           <div class="text-xs text-slate-500 mt-2">个已规划行程</div>
         </div>
       </div>
 
       <!-- 预算进度条 -->
       <div class="bg-white rounded-2xl p-6 shadow-sm">
-        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-tasks text-amber-500"></i>年度预算使用进度</h3>
+        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fa fa-tasks text-amber-500"></i>年度预算使用进度 <span class="text-xs font-normal text-slate-400">（点击行程查看明细）</span></h3>
         <div class="space-y-4">
-          <div>
+          ${BUDGET_DATA.trips.map(t=>{
+            const clickable = !!t.id;
+            const dayInfo = clickable ? (getTrip(t.id).dayEndIdx ? getTrip(t.id).dayEndIdx+'天行程' : '行程') : '可安排其他出行';
+            return `
+          <div ${clickable?`onclick="state.budgetTripId='${t.id}';state.view='budget-trip';render();" class="cursor-pointer hover:opacity-80 transition"`:''}>
             <div class="flex justify-between text-sm mb-2">
-              <span class="text-slate-600">三亚40天·海岛慢度假</span>
-              <span class="font-semibold text-sky-600">¥650,000 / ¥1,000,000</span>
+              <span class="text-slate-600">${t.name}${clickable?' <i class="fa fa-angle-right text-slate-400 ml-1"></i>':''}</span>
+              <span class="font-semibold ${clickable?'text-sky-600':'text-slate-400'}">${fmtYuan(t.amount)} / ${fmtYuan(BUDGET_DATA.total)}</span>
             </div>
             <div class="h-4 bg-slate-100 rounded-full overflow-hidden">
-              <div class="h-full bg-gradient-to-r from-sky-500 to-cyan-500 rounded-full" style="width:65%"></div>
+              <div class="h-full rounded-full" style="width:${t.percent}%;background:${clickable?t.color:'#cbd5e1'}"></div>
             </div>
-            <div class="text-xs text-slate-400 mt-1">占总预算65% · 40天行程</div>
-          </div>
-          <div>
-            <div class="flex justify-between text-sm mb-2">
-              <span class="text-slate-600">预留其他行程</span>
-              <span class="font-semibold text-slate-400">¥350,000 / ¥1,000,000</span>
-            </div>
-            <div class="h-4 bg-slate-100 rounded-full overflow-hidden">
-              <div class="h-full bg-slate-300 rounded-full" style="width:35%"></div>
-            </div>
-            <div class="text-xs text-slate-400 mt-1">占总预算35% · 可安排其他出行</div>
-          </div>
+            <div class="text-xs text-slate-400 mt-1">占总预算${t.percent}% · ${dayInfo}</div>
+          </div>`;
+          }).join('')}
         </div>
       </div>
 
@@ -1575,12 +1504,8 @@ function renderBudget(){
           <table>
             <thead><tr><th>分类</th><th>金额（元）</th><th>占比</th><th>主要内容</th></tr></thead>
             <tbody>
-              <tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-sky-500"></span>住宿</span></td><td class="font-semibold">¥365,000</td><td>56%</td><td>酒店、别墅、民宿，7段换湾</td></tr>
-              <tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-cyan-500"></span>交通</span></td><td class="font-semibold">¥160,000</td><td>25%</td><td>机票、包车、自驾、游艇、直升机</td></tr>
-              <tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-teal-500"></span>餐饮</span></td><td class="font-semibold">¥62,500</td><td>10%</td><td>黑珍珠餐厅、酒店餐、本地餐</td></tr>
-              <tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-500"></span>体验活动</span></td><td class="font-semibold">¥45,000</td><td>7%</td><td>SPA、私厨、演出、出海体验</td></tr>
-              <tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-500"></span>门票杂项</span></td><td class="font-semibold">¥17,500</td><td>2%</td><td>景区门票、购物、零碎开销</td></tr>
-              <tr class="bg-slate-50 font-bold"><td colspan="2">合计</td><td colspan="2" class="text-sky-700">¥650,000</td></tr>
+              ${BUDGET_DATA.categories.map(c=>`<tr><td><span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>${c.name}</span></td><td class="font-semibold">${fmtYuan(c.amount)}</td><td>${c.percent}%</td><td>${c.desc||'—'}</td></tr>`).join('')}
+              <tr class="bg-slate-50 font-bold"><td colspan="2">合计</td><td colspan="2" class="text-sky-700">${fmtYuan(BUDGET_DATA.categories.reduce((s,c)=>s+c.amount,0))}</td></tr>
             </tbody>
           </table>
         </div>
@@ -1588,7 +1513,7 @@ function renderBudget(){
           <i class="fa fa-info-circle text-sky-500 text-xl mt-0.5"></i>
           <div class="text-sm text-sky-700">
             <div class="font-semibold mb-1">预算说明</div>
-            <div>以上为估算值，实际支出会根据酒店选择、用餐安排有所浮动，预留35万预算足够应对其他行程或临时增加的体验项目。对接记账功能后，可实时记录实际支出，自动更新统计图表。</div>
+            <div>以上为估算值，实际支出会根据酒店选择、用餐安排有所浮动，预留${fmtWan(reserveAmount)}万预算足够应对其他行程或临时增加的体验项目。对接记账功能后，可实时记录实际支出，自动更新统计图表。</div>
           </div>
         </div>
       </div>
@@ -2007,6 +1932,7 @@ function render(){
   else if(state.view==='day') renderDay();
   else if(state.view==='trip-overview') renderTripOverview();
   else if(state.view==='budget') renderBudget();
+  else if(state.view==='budget-trip') renderBudgetTrip();
 }
 
 // ============ 事件绑定 ============
@@ -2424,6 +2350,7 @@ async function loadTripData(){
   TIME_SCHEDULE = d.TIME_SCHEDULE || {};
   TRIPS         = d.TRIPS || [];
   BUDGET_DATA   = d.BUDGET_DATA || {};
+  OVERVIEW      = d.OVERVIEW || {};
   MAP_POINTS    = d.MAP_POINTS || {};
   TRIP_SEGMENTS = d.TRIP_SEGMENTS || [];
   if(!TRIPS.length || !Object.keys(DAYS).length) throw new Error('trips.json 内容为空');
